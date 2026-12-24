@@ -4,7 +4,7 @@
         android:allowBackup="true"
         android:icon="@drawable/ic_launcher"
         android:roundIcon="@drawable/ic_launcher"
-        android:label="Light Breath"
+        android:label="Buteyko For Everyone"
         android:theme="@style/AppTheme">
         <activity
             android:name=".MainActivity"

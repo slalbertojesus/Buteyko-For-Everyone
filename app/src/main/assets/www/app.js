@@ -14,6 +14,8 @@ const store = {
     try { const j = JSON.stringify(v); if (NATIVE) return !!window.Android.setItem(k, j); localStorage.setItem(k, j); return true; } catch (e) { return false; }
   }
 };
+// [min, max, step] for every stepper
+const LIMITS = { minutes: [5, 45, 1], inhale: [1.5, 10, .5], exhale: [2, 10, .5], pause: [0, 10, .5], reduction: [10, 40, 5] };
 let settings = Object.assign({}, DEFAULTS, store.get(SKEY, {}));
 let sessions = store.get(HKEY, []);
 if (!Array.isArray(sessions)) sessions = [];
@@ -138,20 +140,34 @@ function renderTimeline(el, steps, live) {
 const previewOrb = Orb($('#previewStage'));
 const sessOrb = Orb($('#sessStage'));
 
-const BINDS = [
-  ['inMinutes', 'minutes', v => `${v} min`],
-  ['inInhale', 'inhale', v => `${v} s`],
-  ['inExhale', 'exhale', v => `${v} s`],
-  ['inPause', 'pause', v => `${v} s`],
-  ['inReduction', 'reduction', v => `${v}%`]
-];
-BINDS.forEach(([id, key, f]) => {
-  const el = $('#' + id), out = $('#' + id.replace('in', 'out'));
-  el.value = settings[key]; out.textContent = f(settings[key]);
-  el.addEventListener('input', () => {
-    settings[key] = parseFloat(el.value); out.textContent = f(settings[key]);
-    saveSettings(); renderPlan();
+const FORMAT = { minutes: v => `${v}<small> min</small>`, inhale: v => `${v}<small> s</small>`, exhale: v => `${v}<small> s</small>`, pause: v => `${v}<small> s</small>`, reduction: v => `${v}<small>%</small>` };
+function showSetting(key) {
+  const [min, max] = LIMITS[key], box = $(`[data-key="${key}"]`);
+  $('#out-' + key).innerHTML = FORMAT[key](settings[key]);
+  $('[data-step="-1"]', box).disabled = settings[key] <= min;
+  $('[data-step="1"]', box).disabled = settings[key] >= max;
+}
+function bump(key, dir) {
+  const [min, max, size] = LIMITS[key];
+  settings[key] = clamp(settings[key] + dir * size, min, max);
+  showSetting(key); saveSettings(); renderPlan();
+}
+// Tap for one step, press and hold to keep going.
+let holdTimer = 0;
+const stopRepeat = () => { clearTimeout(holdTimer); clearInterval(holdTimer); };
+['pointerup', 'pointercancel', 'blur'].forEach(ev => window.addEventListener(ev, stopRepeat));
+$$('[data-key]').forEach(box => {
+  const key = box.dataset.key;
+  $$('[data-step]', box).forEach(btn => {
+    const dir = Number(btn.dataset.step);
+    btn.addEventListener('pointerdown', () => {
+      stopRepeat();
+      holdTimer = setTimeout(() => { holdTimer = setInterval(() => bump(key, dir), 110); }, 450);
+    });
+    btn.addEventListener('pointerleave', stopRepeat);
+    btn.addEventListener('click', () => bump(key, dir));
   });
+  showSetting(key);
 });
 $('#swNose').checked = !!settings.nose;
 $('#swSound').checked = !!settings.sound;
@@ -161,14 +177,13 @@ $('#swSound').addEventListener('change', e => { settings.sound = e.target.checke
 function renderPlan() {
   const p = buildPlan(settings);
   renderTimeline($('#planTimeline'), p.steps, false);
+  renderTimeline($('#setupTimeline'), p.steps, false);
   $('#planSummary').textContent =
     `${p.n} round${p.n > 1 ? 's' : ''} of ${fmt(p.red)} reduced breathing, each followed by ${fmt(p.rec)} of recovery, after ${fmt(p.settle)} to settle in. ` +
     `Breath holds aren’t counted in the ${settings.minutes} minutes.`;
   $('#planSteps').innerHTML = p.steps.map(s =>
     `<li>${esc(s.title)} <span class="dur">${s.dur ? fmt(s.dur) : (s.type === 'nose' ? `${s.reps} holds` : 'hold')}</span></li>`).join('');
-  $('#previewCaption').textContent =
-    `Your pace: ${settings.inhale} s in, ${settings.exhale} s out${settings.pause ? `, ${settings.pause} s pause` : ''}. ` +
-    `The dashed ring is a normal breath; reduced breaths stay ${settings.reduction}% inside it.`;
+  $('#previewCaption').textContent = `The dashed ring is a normal breath. Reduced breaths stay ${settings.reduction}% inside it.`;
 }
 
 let pvRaf = 0, pvT = 0, pvLast = 0;
@@ -185,14 +200,27 @@ function stopPreview() { cancelAnimationFrame(pvRaf); }
 
 /* ---------- views ---------- */
 function show(view) {
+  $$('dialog[open]').forEach(d => d.close());
+  document.body.dataset.view = view;
   $$('.view').forEach(v => v.hidden = v.id !== 'view-' + view);
   $$('#tabs button').forEach(b => b.setAttribute('aria-current', b.dataset.view === view ? 'page' : 'false'));
-  $('#tabs').style.visibility = view === 'session' ? 'hidden' : 'visible';
   if (view === 'setup') startPreview(); else stopPreview();
   if (view === 'history') renderHistory();
   window.scrollTo({ top: 0 });
 }
 $('#tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) show(b.dataset.view); });
+
+/* ---------- sheets ---------- */
+let resumeAfterHelp = false;
+$$('.sheet [data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
+$('#optionsBtn').addEventListener('click', () => $('#optionsSheet').showModal());
+$('#helpBtn').addEventListener('click', () => {
+  if (!run) return;
+  resumeAfterHelp = !run.paused && !run.holding;
+  if (resumeAfterHelp) togglePause();
+  $('#helpSheet').showModal();
+});
+$('#helpSheet').addEventListener('close', () => { if (run && resumeAfterHelp && run.paused) togglePause(); resumeAfterHelp = false; });
 $('#brandLink').addEventListener('click', e => { e.preventDefault(); if (!run) show('setup'); });
 
 /* ---------- session engine ---------- */
@@ -285,7 +313,8 @@ function cpNote(s) {
 
 function renderStep() {
   const st = step();
-  $('#stepTitle').textContent = st.title;
+  $('#stepTitle').textContent = st.title.replace('Reduced breathing, r', 'Reduced · r').replace('Recovery, r', 'Recovery · r');
+  $('#helpTitle').textContent = st.title;
   $('#stepCount').textContent = `Step ${run.idx + 1} of ${run.plan.steps.length}`;
   $('#stepText').innerHTML = TEXT[st.type](st);
   renderActions();
@@ -294,29 +323,28 @@ function renderStep() {
 function renderActions() {
   const st = step(), a = $('#stepActions');
   let h = '';
+  const big = (act, label, cls = 'btn-breath') => `<button type="button" class="btn ${cls}" data-act="${act}">${label}</button>`;
   if (st.type === 'reduced') {
-    h = `<div class="hunger"><div class="hunger-q">How’s the air hunger?</div>
+    h = `<div class="hint" aria-live="polite">${esc(run.hungerMsg || `Air hunger? Breaths ${run.reduction}% smaller.`)}</div>
       <div class="seg-group" role="group" aria-label="Air hunger">${Object.keys(HUNGER).map(v =>
-        `<button type="button" data-act="hunger" data-v="${v}" aria-pressed="${run.hunger === v}">${HUNGER[v]}</button>`).join('')}</div>
-      <div class="hunger-msg" aria-live="polite">${esc(run.hungerMsg || `Breaths ${run.reduction}% smaller than normal.`)}</div></div>`;
+        `<button type="button" data-act="hunger" data-v="${v}" aria-pressed="${run.hunger === v}">${HUNGER[v]}</button>`).join('')}</div>`;
   } else if (st.type === 'cp') {
-    if (run.manual === 'ready') h = `<button type="button" class="btn btn-breath btn-lg" data-act="hold">Start hold</button><span class="kbd-hint">or press space</span>`;
-    else if (run.manual === 'holding') h = `<button type="button" class="btn btn-hold btn-lg" data-act="release">First urge, release</button><span class="kbd-hint">or press space</span>`;
-    else h = `<div class="cp-result" aria-live="polite"><div class="cp-num">${run.cpResult} s</div><div class="cp-note">${cpNote(run.cpResult)}</div></div>
-      <button type="button" class="btn btn-breath" data-act="continue">Keep ${run.cpResult} s and continue</button>
-      <button type="button" class="btn btn-quiet" data-act="redo">Redo</button>`;
+    if (run.manual === 'ready') h = `<div class="hint">Breathe out normally, pinch your nose, then start.</div><div class="act-row">${big('hold', 'Start hold')}</div>`;
+    else if (run.manual === 'holding') h = `<div class="hint">Release at the first urge to breathe.</div><div class="act-row">${big('release', 'Release', 'btn-hold')}</div>`;
+    else h = `<div class="hint" aria-live="polite"><b>${run.cpResult} s.</b> ${cpNote(run.cpResult)}</div>
+      <div class="act-row">${big('redo', 'Redo', 'btn-quiet')}${big('continue', 'Continue')}</div>`;
   } else if (st.type === 'nose') {
-    if (run.manual === 'holding') h = `<button type="button" class="btn btn-hold btn-lg" data-act="release">Release</button><span class="kbd-hint">or press space</span>`;
-    else {
-      const done = run.noseRep;
-      const holds = run.data.nose.length ? `<span class="kbd-hint">Holds: ${run.data.nose.slice(-done).map(x => x + ' s').join(', ')}</span>` : '';
-      h = done < st.reps
-        ? `<button type="button" class="btn btn-breath btn-lg" data-act="hold">Start hold ${done + 1} of ${st.reps}</button>${done ? `<button type="button" class="btn btn-quiet" data-act="continue">Continue</button>` : ''}${holds}`
-        : `<button type="button" class="btn btn-breath btn-lg" data-act="continue">Continue</button>${holds}`;
-    }
+    const done = run.noseRep;
+    const holds = run.data.nose.slice(run.noseStartLen).map(x => x + ' s').join(', ');
+    if (run.manual === 'holding') h = `<div class="hint">Nod gently. Release when the urge is strong.</div><div class="act-row">${big('release', 'Release', 'btn-hold')}</div>`;
+    else h = `<div class="hint">${holds ? `Holds: ${holds}` : 'Breathe out, pinch your nose, then start.'}</div><div class="act-row">${done < st.reps
+      ? (done ? big('continue', 'Continue', 'btn-quiet') : '') + big('hold', `Start hold ${done + 1} of ${st.reps}`)
+      : big('continue', 'Continue')}</div>`;
+  } else {
+    h = `<div class="hint">${st.type === 'settle' ? 'Sit upright. Breathe through your nose.' : 'Breathe normally. Let the air hunger fade.'}</div>`;
   }
   a.innerHTML = h;
-  if (st.type === 'cp' || st.type === 'nose') { const b = $('[data-act]', a); if (b) b.focus({ preventScroll: true }); }
+  if (st.type === 'cp' || st.type === 'nose') { const b = $('.btn-breath, .btn-hold', a); if (b) b.focus({ preventScroll: true }); }
 }
 
 function act(name, val) {
@@ -360,7 +388,7 @@ $('#endBtn').addEventListener('click', () => { if (run && confirm('End this sess
 $('#startBtn').addEventListener('click', startSession);
 
 document.addEventListener('keydown', e => {
-  if (!run || $('#view-session').hidden) return;
+  if (!run || $('#view-session').hidden || $('dialog[open]')) return;
   const tag = (e.target.tagName || '').toLowerCase();
   const typing = tag === 'textarea' || (tag === 'input' && e.target.type !== 'range');
   if (!typing && !e.metaKey && !e.ctrlKey) {
@@ -421,7 +449,7 @@ function tick(now) {
   // total left
   let rem = timed ? Math.max(0, st.dur - run.stepT) : 0;
   for (let i = run.idx + 1; i < run.plan.steps.length; i++) rem += run.plan.steps[i].dur || 0;
-  const tl = `${fmt(rem)} of timed practice left`;
+  const tl = `${fmt(rem)} left`;
   const tle = $('#totalLeft'); if (tle.textContent !== tl) tle.textContent = tl;
 
   // timeline
@@ -540,7 +568,7 @@ function chartSVG(list) {
   const data = list.slice(0, 30).reverse();
   const vals = data.flatMap(r => [r.cpBefore, r.cpAfter]).filter(v => v != null);
   if (!vals.length) return '<p class="muted mb-0">Measure a Control Pause in a session to start the chart.</p>';
-  const W = 640, H = 220, L = 30, R = 14, T = 14, B = 28;
+  const W = 380, H = 200, L = 30, R = 14, T = 14, B = 28;
   const top = Math.max(50, Math.ceil((Math.max(...vals) + 5) / 10) * 10);
   const x = i => data.length === 1 ? (L + W - R) / 2 : L + i * (W - L - R) / (data.length - 1);
   const y = v => T + (H - T - B) * (1 - v / top);
@@ -599,12 +627,12 @@ $('#histBody').addEventListener('click', e => {
   if (del && confirm('Delete this session?')) { sessions = sessions.filter(s => s.id !== del.dataset.del); saveSessions(); renderHistory(); }
 });
 $('#exportBtn').addEventListener('click', () => {
-  const fname = `light-breath-sessions-${new Date().toISOString().slice(0, 10)}.json`;
+  const fname = `buteyko-sessions-${new Date().toISOString().slice(0, 10)}.json`;
   if (NATIVE) { window.Android.saveFile(fname, JSON.stringify(sessions, null, 2)); return; }
   const blob = new Blob([JSON.stringify(sessions, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `light-breath-sessions-${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = `buteyko-sessions-${new Date().toISOString().slice(0, 10)}.json`;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 });
@@ -619,7 +647,7 @@ function importText(text) {
     sessions.sort((a, b) => new Date(b.date) - new Date(a.date));
     saveSessions(); renderHistory();
     alert(`Imported ${added} session${added === 1 ? '' : 's'}.`);
-  } catch (err) { alert('That file isn’t a Light breath backup. Choose a .json file exported from this app.'); }
+  } catch (err) { alert('That file isn’t a backup from this app. Choose a .json file exported from this app.'); }
 }
 window.__onImport = importText;
 $('#importBtn').addEventListener('click', () => NATIVE ? window.Android.pickFile() : $('#importFile').click());
@@ -633,6 +661,8 @@ $('#clearBtn').addEventListener('click', () => {
 
 /* ---------- android back button ---------- */
 window.__back = () => {
+  const open = $('dialog[open]');
+  if (open) { open.close(); return true; }
   if (!$('#view-session').hidden) { $('#endBtn').click(); return true; }
   if (!$('#view-setup').hidden) return false;
   show('setup'); return true;

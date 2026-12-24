@@ -23,7 +23,7 @@ jobs:
         run: gradle assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: light-breath-debug-apk
+          name: buteyko-for-everyone-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
       - name: Attach APK to release
         if: startsWith(github.ref, 'refs/tags/v')

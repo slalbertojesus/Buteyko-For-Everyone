@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Light breath</title>
+<title>Buteyko For Everyone</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div class="app">
   <header class="app-header">
-    <a class="brand" href="#" id="brandLink"><span class="brand-mark" aria-hidden="true"></span>Light breath</a>
+    <a class="brand" href="#" id="brandLink"><span class="brand-mark" aria-hidden="true"></span><span class="brand-name">Buteyko<small>for everyone</small></span></a>
     <nav class="tabs" id="tabs" aria-label="Sections">
       <button type="button" data-view="setup">Practice</button>
       <button type="button" data-view="history">History</button>
@@ -20,89 +20,69 @@
   <!-- SETUP -->
   <section id="view-setup" class="view">
     <div class="setup-top">
-      <div class="stage small" id="previewStage"></div>
-      <div class="setup-side">
-        <div class="field-head"><label for="inMinutes">Session</label><output id="outMinutes"></output></div>
-        <input type="range" id="inMinutes" min="5" max="45" step="1">
-        <p class="hero-caption" id="previewCaption"></p>
+      <div class="preview"><div class="stage" id="previewStage"></div></div>
+      <div class="session-len" data-key="minutes">
+        <span class="stp-label">Session</span>
+        <output id="out-minutes"></output>
+        <div class="stp-btns">
+          <button type="button" data-step="-1" aria-label="Less session">−</button>
+          <button type="button" data-step="1" aria-label="More session">+</button>
+        </div>
       </div>
     </div>
-
-    <div class="panel">
-      <div class="legend" aria-hidden="true">
-        <span><i style="background:var(--accent-soft)"></i>Settle / recover</span>
-        <span><i style="background:var(--accent)"></i>Reduced</span>
-        <span><i style="background:var(--hunger)"></i>Hold</span>
-      </div>
-      <div class="tl" id="planTimeline" aria-hidden="true"></div>
-      <p class="plan-summary" id="planSummary"></p>
-      <details class="more">
-        <summary>See every step</summary>
-        <ol class="steps-list" id="planSteps"></ol>
-      </details>
-
-      <div class="pace-grid">
-        <div class="field">
-          <div class="field-head"><label for="inInhale">In</label><output id="outInhale"></output></div>
-          <input type="range" id="inInhale" min="1.5" max="5" step="0.5">
-        </div>
-        <div class="field">
-          <div class="field-head"><label for="inExhale">Out</label><output id="outExhale"></output></div>
-          <input type="range" id="inExhale" min="2" max="7" step="0.5">
-        </div>
-        <div class="field">
-          <div class="field-head"><label for="inPause">Pause</label><output id="outPause"></output></div>
-          <input type="range" id="inPause" min="0" max="4" step="0.5">
-        </div>
-        <div class="field">
-          <div class="field-head"><label for="inReduction">Smaller by</label><output id="outReduction"></output></div>
-          <input type="range" id="inReduction" min="10" max="40" step="5">
+    <div class="pace-grid">
+      <div class="pace" data-key="inhale">
+        <span class="stp-label">In</span>
+        <output id="out-inhale"></output>
+        <div class="stp-btns">
+          <button type="button" data-step="-1" aria-label="Less in">−</button>
+          <button type="button" data-step="1" aria-label="More in">+</button>
         </div>
       </div>
-
-      <div class="switches">
-        <label class="switch"><input type="checkbox" id="swNose"><span class="knob"></span>Nose clearing first</label>
-        <label class="switch"><input type="checkbox" id="swSound"><span class="knob"></span>Soft sounds</label>
+      <div class="pace" data-key="exhale">
+        <span class="stp-label">Out</span>
+        <output id="out-exhale"></output>
+        <div class="stp-btns">
+          <button type="button" data-step="-1" aria-label="Less out">−</button>
+          <button type="button" data-step="1" aria-label="More out">+</button>
+        </div>
+      </div>
+      <div class="pace" data-key="pause">
+        <span class="stp-label">Pause</span>
+        <output id="out-pause"></output>
+        <div class="stp-btns">
+          <button type="button" data-step="-1" aria-label="Less pause">−</button>
+          <button type="button" data-step="1" aria-label="More pause">+</button>
+        </div>
       </div>
     </div>
-
-    <details class="safety">
-      <summary>Before you start</summary>
-      <ul>
-        <li>Skip the breath holds and strong air hunger if you have severe high blood pressure, heart disease or epilepsy, or are pregnant, unless your doctor has cleared it.</li>
-        <li>Don’t change asthma medication or your asthma action plan without your healthcare provider.</li>
-        <li>Air hunger should stay mild. If you feel dizzy, panicky or start gasping, stop and breathe normally.</li>
-      </ul>
-    </details>
-    <div class="start-bar"><button type="button" class="btn btn-breath" id="startBtn">Start session</button></div>
+    <button type="button" class="plan-btn" id="optionsBtn">
+      <span class="tl" id="setupTimeline" aria-hidden="true"></span>
+      <span class="plan-label">Plan and options ›</span>
+    </button>
+    <button type="button" class="btn btn-breath btn-start" id="startBtn">Start session</button>
   </section>
 
   <!-- SESSION -->
   <section id="view-session" class="view" hidden>
-    <div class="sess-top">
-      <div class="tl tl-live" id="sessTimeline" aria-hidden="true"></div>
-      <div class="sess-meta"><span id="stepCount"></span><span id="totalLeft"></span></div>
+    <div class="tl tl-live" id="sessTimeline" aria-hidden="true"></div>
+    <div class="sess-meta"><span id="stepCount"></span><span id="totalLeft"></span></div>
+    <div class="title-row">
+      <h2 class="step-title" id="stepTitle" aria-live="polite"></h2>
+      <div class="clock" id="stepClock"></div>
     </div>
     <div class="sess-orb">
-      <div class="stage" id="sessStage"></div>
       <canvas class="trace" id="trace" aria-hidden="true"></canvas>
-    </div>
-    <div class="sess-info">
-      <div class="title-row">
-        <h2 class="step-title" id="stepTitle" aria-live="polite"></h2>
-        <div class="clock" id="stepClock"></div>
-      </div>
-      <div class="step-actions" id="stepActions"></div>
-      <div class="step-text" id="stepText"></div>
+      <div class="stage" id="sessStage"></div>
+      <button type="button" class="help-btn" id="helpBtn" aria-label="How to do this step">?</button>
       <div class="restart-note" id="restartNote" aria-live="polite"></div>
-      <div class="sess-controls">
-        <button type="button" class="btn btn-quiet" id="pauseBtn">Pause</button>
-        <button type="button" class="btn btn-quiet" id="restartBtn">Restart</button>
-        <button type="button" class="btn btn-quiet" id="skipBtn">Skip</button>
-        <button type="button" class="btn btn-quiet" id="soundBtn"></button>
-        <button type="button" class="btn btn-quiet btn-end" id="endBtn">End</button>
-      </div>
-      <p class="kbd-hint">Keyboard: Space hold/release or pause · R restart · P pause · S skip · Enter continue</p>
+    </div>
+    <div class="step-actions" id="stepActions"></div>
+    <div class="sess-controls">
+      <button type="button" class="btn btn-quiet" id="pauseBtn">Pause</button>
+      <button type="button" class="btn btn-quiet" id="restartBtn">Restart</button>
+      <button type="button" class="btn btn-quiet" id="skipBtn">Skip</button>
+      <button type="button" class="btn btn-quiet" id="endBtn">End</button>
     </div>
   </section>
 
@@ -146,6 +126,47 @@
   </section>
   </main>
 </div>
+<dialog class="sheet" id="optionsSheet">
+  <div class="sheet-head"><h2>Plan and options</h2><button type="button" class="btn btn-breath" data-close autofocus>Done</button></div>
+  <div class="sheet-body">
+      <div class="row-stepper" data-key="reduction">
+        <span class="stp-label">Smaller by</span>
+        <output id="out-reduction"></output>
+        <div class="stp-btns">
+          <button type="button" data-step="-1" aria-label="Less smaller by">−</button>
+          <button type="button" data-step="1" aria-label="More smaller by">+</button>
+        </div>
+      </div>
+    <label class="switch"><input type="checkbox" id="swNose"><span class="knob"></span>Nose clearing first</label>
+    <label class="switch"><input type="checkbox" id="swSound"><span class="knob"></span>Soft sounds</label>
+    <p class="hero-caption" id="previewCaption"></p>
+    <div class="legend" aria-hidden="true">
+      <span><i style="background:var(--accent-soft)"></i>Settle / recover</span>
+      <span><i style="background:var(--accent)"></i>Reduced</span>
+      <span><i style="background:var(--hunger)"></i>Hold</span>
+    </div>
+    <div class="tl" id="planTimeline" aria-hidden="true"></div>
+    <p class="plan-summary" id="planSummary"></p>
+    <ol class="steps-list" id="planSteps"></ol>
+    <details class="safety">
+      <summary>Before you start</summary>
+      <ul>
+        <li>Skip the breath holds and strong air hunger if you have severe high blood pressure, heart disease or epilepsy, or are pregnant, unless your doctor has cleared it.</li>
+        <li>Don’t change asthma medication or your asthma action plan without your healthcare provider.</li>
+        <li>Air hunger should stay mild. If you feel dizzy, panicky or start gasping, stop and breathe normally.</li>
+      </ul>
+    </details>
+  </div>
+</dialog>
+
+<dialog class="sheet" id="helpSheet">
+  <div class="sheet-head"><h2 id="helpTitle"></h2><button type="button" class="btn btn-breath" data-close autofocus>Done</button></div>
+  <div class="sheet-body">
+    <div class="step-text" id="stepText"></div>
+    <button type="button" class="btn btn-quiet" id="soundBtn"></button>
+    <p class="kbd-hint">Keyboard: Space hold/release or pause · R restart · P pause · S skip · Enter continue</p>
+  </div>
+</dialog>
 <script src="app.js"></script>
 </body>
 </html>
