@@ -32,8 +32,10 @@ Requires Android 10 or newer.
 1. Download `buteyko-for-everyone.apk` from the [latest release](https://github.com/slalbertojesus/Buteyko-For-Everyone/releases/latest).
 2. Open it on your phone and allow installing from that source when asked.
 
+Updates install over the previous version and keep your data.
+
 > [!IMPORTANT]
-> Releases are currently debug builds, and each one is signed with a new key, so Android will not install a new version over an old one. Before updating, use **History → Export JSON**, uninstall, install the new version, then **Import JSON**.
+> Coming from 1.1.0 or an earlier build? Those were signed with temporary keys. Once only: use **History → Export JSON**, uninstall, install the new version, then **Import JSON**.
 
 ## How a session works
 
