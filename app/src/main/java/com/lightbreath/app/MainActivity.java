@@ -1,8 +1,8 @@
 package com.lightbreath.app;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -11,8 +11,6 @@ import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
-import android.webkit.JsResult;
-import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.widget.Toast;
@@ -49,24 +47,6 @@ public class MainActivity extends Activity {
         s.setSupportZoom(false);
         s.setTextZoom(100);
 
-        web.setWebChromeClient(new WebChromeClient() {
-            @Override
-            public boolean onJsAlert(WebView v, String url, String msg, JsResult r) {
-                new AlertDialog.Builder(MainActivity.this).setMessage(msg)
-                        .setPositiveButton(android.R.string.ok, (d, w) -> r.confirm())
-                        .setOnCancelListener(d -> r.confirm()).show();
-                return true;
-            }
-
-            @Override
-            public boolean onJsConfirm(WebView v, String url, String msg, JsResult r) {
-                new AlertDialog.Builder(MainActivity.this).setMessage(msg)
-                        .setPositiveButton(android.R.string.ok, (d, w) -> r.confirm())
-                        .setNegativeButton(android.R.string.cancel, (d, w) -> r.cancel())
-                        .setOnCancelListener(d -> r.cancel()).show();
-                return true;
-            }
-        });
         web.addJavascriptInterface(new Bridge(), "Android");
         web.loadUrl("file:///android_asset/www/index.html");
     }
@@ -167,6 +147,21 @@ public class MainActivity extends Activity {
             }
         } catch (Exception e) {
             Toast.makeText(this, "File error: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    /** The activity is not recreated on a theme change, so repaint the system bars here. */
+    @Override
+    public void onConfigurationChanged(Configuration config) {
+        super.onConfigurationChanged(config);
+        int bg = getColor(R.color.bg);
+        getWindow().setStatusBarColor(bg);
+        getWindow().setNavigationBarColor(bg);
+        getWindow().getDecorView().setBackgroundColor(bg);
+        if (Build.VERSION.SDK_INT >= 30 && getWindow().getInsetsController() != null) {
+            boolean night = (config.uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+            int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            getWindow().getInsetsController().setSystemBarsAppearance(night ? 0 : light, light);
         }
     }
 

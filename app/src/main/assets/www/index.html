@@ -127,7 +127,7 @@
   </main>
 </div>
 <dialog class="sheet" id="optionsSheet">
-  <div class="sheet-head"><h2>Plan and options</h2><button type="button" class="btn btn-breath" data-close autofocus>Done</button></div>
+  <div class="sheet-head"><h2>Plan and options</h2><button type="button" class="btn" data-close autofocus>Done</button></div>
   <div class="sheet-body">
       <div class="row-stepper" data-key="reduction">
         <span class="stp-label">Smaller by</span>
@@ -137,8 +137,10 @@
           <button type="button" data-step="1" aria-label="More smaller by">+</button>
         </div>
       </div>
-    <label class="switch"><input type="checkbox" id="swNose"><span class="knob"></span>Nose clearing first</label>
-    <label class="switch"><input type="checkbox" id="swSound"><span class="knob"></span>Soft sounds</label>
+    <div class="switch-group">
+      <label class="switch"><input type="checkbox" id="swNose"><span class="knob"></span>Nose clearing first</label>
+      <label class="switch"><input type="checkbox" id="swSound"><span class="knob"></span>Soft sounds</label>
+    </div>
     <p class="hero-caption" id="previewCaption"></p>
     <div class="legend" aria-hidden="true">
       <span><i style="background:var(--accent-soft)"></i>Settle / recover</span>
@@ -160,11 +162,18 @@
 </dialog>
 
 <dialog class="sheet" id="helpSheet">
-  <div class="sheet-head"><h2 id="helpTitle"></h2><button type="button" class="btn btn-breath" data-close autofocus>Done</button></div>
+  <div class="sheet-head"><h2 id="helpTitle"></h2><button type="button" class="btn" data-close autofocus>Done</button></div>
   <div class="sheet-body">
     <div class="step-text" id="stepText"></div>
     <button type="button" class="btn btn-quiet" id="soundBtn"></button>
     <p class="kbd-hint">Keyboard: Space hold/release or pause · R restart · P pause · S skip · Enter continue</p>
+  </div>
+</dialog>
+<dialog class="alert" id="alertBox" role="alertdialog" aria-labelledby="alertText">
+  <p id="alertText"></p>
+  <div class="alert-btns">
+    <button type="button" id="alertCancel">Cancel</button>
+    <button type="button" id="alertOk">OK</button>
   </div>
 </dialog>
 <script src="app.js"></script>

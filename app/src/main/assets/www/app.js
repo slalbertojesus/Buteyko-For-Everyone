@@ -34,6 +34,23 @@ const dayDate = iso => new Date(iso).toLocaleDateString(undefined, { weekday: 's
 const timeOf = iso => new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
 const longDate = iso => new Date(iso).toLocaleString(undefined, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 
+/* ---------- alerts ---------- */
+// In-page replacement for alert/confirm. Resolves true when the action button is pressed.
+function ask(message, { ok = 'OK', cancel = 'Cancel', danger = false } = {}) {
+  const box = $('#alertBox'), no = $('#alertCancel'), yes = $('#alertOk');
+  $('#alertText').textContent = message;
+  yes.textContent = ok; yes.classList.toggle('danger', danger);
+  no.textContent = cancel || ''; no.hidden = !cancel;
+  return new Promise(resolve => {
+    yes.onclick = () => box.close('ok');
+    no.onclick = () => box.close();
+    box.onclose = () => resolve(box.returnValue === 'ok');
+    box.returnValue = '';
+    box.showModal();
+    (cancel ? no : yes).focus();
+  });
+}
+
 /* ---------- theme ---------- */
 const mq = matchMedia('(prefers-color-scheme: dark)');
 let COL = {};
@@ -384,7 +401,13 @@ $('#pauseBtn').addEventListener('click', togglePause);
 $('#restartBtn').addEventListener('click', restartStep);
 $('#skipBtn').addEventListener('click', () => { if (run) { run.holding = false; nextStep(); } });
 $('#soundBtn').addEventListener('click', () => { settings.sound = !settings.sound; $('#swSound').checked = settings.sound; saveSettings(); ensureAudio(); updateSoundBtn(); });
-$('#endBtn').addEventListener('click', () => { if (run && confirm('End this session now? What you’ve done so far will be saved.')) finish(false); });
+$('#endBtn').addEventListener('click', async () => {
+  if (!run) return;
+  const wasRunning = !run.paused && !run.holding;
+  if (wasRunning) togglePause();
+  if (await ask('End this session now? What you’ve done so far will be saved.', { ok: 'End', danger: true })) finish(false);
+  else if (wasRunning && run && run.paused) togglePause();
+});
 $('#startBtn').addEventListener('click', startSession);
 
 document.addEventListener('keydown', e => {
@@ -558,8 +581,8 @@ $('#resNotes').addEventListener('input', e => {
 });
 $('#resPractice').addEventListener('click', () => show('setup'));
 $('#resHistory').addEventListener('click', () => show('history'));
-$('#resDelete').addEventListener('click', () => {
-  if (!currentRec || !confirm('Delete this session?')) return;
+$('#resDelete').addEventListener('click', async () => {
+  if (!currentRec || !await ask('Delete this session?', { ok: 'Delete', danger: true })) return;
   sessions = sessions.filter(s => s.id !== currentRec.id); saveSessions(); currentRec = null; show('history');
 });
 
@@ -619,12 +642,12 @@ function renderHistory() {
       </li>`;
     }).join('')}</ul></div>`;
 }
-$('#histBody').addEventListener('click', e => {
+$('#histBody').addEventListener('click', async e => {
   const go = e.target.closest('[data-go]'); if (go) { show(go.dataset.go); return; }
   const op = e.target.closest('[data-open]');
   if (op) { const r = sessions.find(s => s.id === op.dataset.open); if (r) { renderResults(r, false); show('results'); } return; }
   const del = e.target.closest('[data-del]');
-  if (del && confirm('Delete this session?')) { sessions = sessions.filter(s => s.id !== del.dataset.del); saveSessions(); renderHistory(); }
+  if (del && await ask('Delete this session?', { ok: 'Delete', danger: true })) { sessions = sessions.filter(s => s.id !== del.dataset.del); saveSessions(); renderHistory(); }
 });
 $('#exportBtn').addEventListener('click', () => {
   const fname = `buteyko-sessions-${new Date().toISOString().slice(0, 10)}.json`;
@@ -646,8 +669,8 @@ function importText(text) {
     arr.forEach(s => { if (s && s.id && s.date && !ids.has(s.id)) { s.rounds = Array.isArray(s.rounds) ? s.rounds : []; s.nose = Array.isArray(s.nose) ? s.nose : []; sessions.push(s); added++; } });
     sessions.sort((a, b) => new Date(b.date) - new Date(a.date));
     saveSessions(); renderHistory();
-    alert(`Imported ${added} session${added === 1 ? '' : 's'}.`);
-  } catch (err) { alert('That file isn’t a backup from this app. Choose a .json file exported from this app.'); }
+    ask(`Imported ${added} session${added === 1 ? '' : 's'}.`, { cancel: null });
+  } catch (err) { ask('That file isn’t a backup from this app. Choose a .json file exported from this app.', { cancel: null }); }
 }
 window.__onImport = importText;
 $('#importBtn').addEventListener('click', () => NATIVE ? window.Android.pickFile() : $('#importFile').click());
@@ -655,8 +678,8 @@ $('#importFile').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = '';
   if (f) importText(await f.text());
 });
-$('#clearBtn').addEventListener('click', () => {
-  if (confirm('Delete all saved sessions? Export a backup first if you want to keep them.')) { sessions = []; saveSessions(); renderHistory(); }
+$('#clearBtn').addEventListener('click', async () => {
+  if (await ask('Delete all saved sessions? Export a backup first if you want to keep them.', { ok: 'Delete all', danger: true })) { sessions = []; saveSessions(); renderHistory(); }
 });
 
 /* ---------- android back button ---------- */
